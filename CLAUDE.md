@@ -563,9 +563,34 @@ de que se llamó, y sirven para detectar a quien marca pero no registra.
   reparto de jóvenes (`gi_assignment`), devocional diario (`gi_devotional`) y
   observaciones (`gi_note`). Pantallas `/gi` y `/gi/[id]`. **GI no cambia la
   línea de mentoría de nadie**, y solo marca el líder de GI.
-- **La red dice quién reúne**: el árbol de «Mi red» enseña en cada renglón los
-  grupos que esa persona lleva, a cuántos reúne y si es líder de GI, **sin
-  cambiar de quién cuelga nadie**.
+- **La red dice quién reúne, y desde el 7-dic TAMBIÉN cuelga por la Casa de
+  Fe.** El árbol de «Mi red» enseña en cada renglón los grupos que esa persona
+  lleva, a cuántos reúne y si es líder de GI.
+  ⚠️ **CORREGIDO EL 7-DIC-2026: este renglón decía «sin cambiar de quién cuelga
+  nadie», que fue la decisión del usuario el 23-sep y él mismo revirtió.** Ahora
+  **los miembros de una Casa de Fe cuelgan de quien la lleva** —líder o
+  encargado—, además de colgar de su mentor. El caso que lo cambió: **Hárold
+  Narváez reúne cada semana a Harver y a Krystel y los dos colgaban de Juan
+  Felipe**, su mentor; quien de verdad los acompaña no los veía en su red.
+  **La mentoría sigue definiendo la línea y nadie se movió**: el grupo *añade*
+  una rama. Son **33 ramas nuevas**, y **31 personas quedan colgando de dos
+  sitios** — cada renglón dice por qué («Lo reúnes en X» · «Tu discípulo, y lo
+  reúnes en X»), y un renglón sin etiqueta es por mentoría, como siempre.
+  ⚠️ **SOLO CASA DE FE CUELGA, y es la quinta cosa que gobierna esa frontera**
+  (acote del usuario el mismo día, después de verlo desplegado): Alpha,
+  Restaurados y las mentorías **se siguen diciendo** en el renglón pero **no
+  cuelgan a nadie**. Su motivo: Juan Felipe lleva «Restaura2 Jairo & Yuli» y
+  **Jairo y Yuli son de la mesa ministerial** — acompañar a una pareja no es
+  tenerla en tu línea, y colgarlos ahí decía algo falso de la estructura de la
+  iglesia. Eran 20 ramas de Alpha, 5 de Restaurados y 3 de mentorías.
+  Libs: **`arbol-ramas.ts`** (la regla, pura y con 12 pruebas, aparte porque
+  `arbol.ts` habla con Prisma) y `arbol.ts`. **`elGrupoCuelgaEnLaRed` es un
+  `switch` exhaustivo**: un quinto tipo de grupo **no compila** hasta que
+  alguien decida si cuelga.
+  ⚠️ **Y `armar` ya NO suma los indicadores de los hijos**: con 31 personas en
+  dos sitios, sumar las contaba dos veces y «¿a cuántos alcanzo?» dejaría de
+  cuadrar con su lista. Se recalculan sobre los **expedientes distintos** del
+  subárbol (§12.6).
 - **Tablero de llamadas** (solo ADMIN): tabla `call_log`, webhook, y
   `/administracion/llamadas` (global + por persona + historial individual con «A
   quién se llamó»). Libs: `src/lib/llamadas.ts`, `src/lib/llamada-highlevel.ts`.
@@ -631,15 +656,19 @@ de que se llamó, y sirven para detectar a quien marca pero no registra.
   calendario…) salen de **un solo sitio**: `src/lib/tipo-de-grupo.ts`, con
   pruebas de la gramática que genera. Se crean desde la misma pantalla
   (`/alpha`, titulada «Grupos»), con `?tipo=restaurados|mentoria`.
-  ⚠️ **SOLO CASA DE FE TIENE TALLER, Y ESO GOBIERNA CUATRO COSAS**
+  ⚠️ **SOLO CASA DE FE TIENE TALLER, Y ESO GOBIERNA CINCO COSAS**
   (`rotulos.conTaller`): el **correo** de inscripción y el **código del
   taller** solo salen ahí (decisión del usuario, 27-oct), el guarda de «falta
   día, hora y dirección» **tampoco corre** en los otros tipos (bloquearía sin
-  proteger nada), el **recordatorio diario** filtra `kind = 'CASA_DE_FE'`, y
-  el **permiso de revisar el taller** se acota igual — sin eso, abrir una
+  proteger nada), el **recordatorio diario** filtra `kind = 'CASA_DE_FE'`, el
+  **permiso de revisar el taller** se acota igual — sin eso, abrir una
   mentoría se lo habría dado a su líder **en silencio**, porque ese permiso lo
-  da la pertenencia al grupo. Entrar a Restaurados o a una mentoría **sí**
-  mueve la etapa a FORTALECER.
+  da la pertenencia al grupo — y desde el **7-dic** también **quién cuelga en
+  el árbol de «Mi red»** (`elGrupoCuelgaEnLaRed`). Entrar a Restaurados o a una
+  mentoría **sí** mueve la etapa a FORTALECER.
+  **Esta frontera es la respuesta por defecto cuando se añade algo que depende
+  del grupo**: el 7-dic la regla del árbol se construyó para los cuatro tipos y
+  el usuario tuvo que acotarla después — estaba escrita y no se buscó.
 - **Un grupo creado por error se puede RENOMBRAR y BORRAR** (23-oct): tarjeta
   «ESTA CASA DE FE» / «ESTE ALPHA» al final de la ficha, con «Cambiar el nombre»
   y un botón rojo que abre una ventana que **dice qué desaparece y qué no** y
@@ -1586,6 +1615,25 @@ de que se llamó, y sirven para detectar a quien marca pero no registra.
   fila.** Y si una acción de auditoría va a servir para varios tipos, **el tipo
   se escribe en el metadato el día que se crea**, porque borrada la fila no hay
   dónde ir a buscarlo.
+  ⚠️ **Y UNA TERCERA VEZ EL 7-DIC, AL REVÉS Y CON LA REGLA DELANTE: UNA REGLA
+  NUEVA SOBRE UNA TABLA COMPARTIDA SE ACOTA POR TIPO *ANTES* DE ESCRIBIRLA, NO
+  DESPUÉS.** Las dos veces anteriores el riesgo era un tipo nuevo que ampliaba
+  una consulta vieja. Esta fue lo contrario: el usuario pidió que los miembros
+  de una Casa de Fe colgaran de quien la lleva, y yo lo construí **para los
+  cuatro tipos** sin preguntar cuáles. Tuvo que volver a acotarlo al verlo
+  desplegado, con un caso que lo dejaba claro: Juan Felipe lleva «Restaura2
+  Jairo & Yuli», y **Jairo y Yuli son de la mesa ministerial** — colgarlos de él
+  decía algo falso de la estructura de la iglesia. Se cayeron 28 de las 61 ramas.
+  **Dos cosas que repetir:**
+  - **Cuando la petición nombra un tipo —«casa de fe»—, es ESE tipo**, no la
+    tabla que lo guarda. Lo general se pregunta, no se supone.
+  - **Y la respuesta por defecto ya estaba escrita:** `rotulos.conTaller` lleva
+    desde el 27-oct trazando esa misma frontera para el taller, el correo y el
+    recordatorio. **Antes de decidir el alcance de algo que depende del grupo,
+    mirar qué hace esa frontera** — estaba a un `grep` de distancia.
+  - La salida que queda puesta: un **`switch` exhaustivo** sobre los cuatro
+    tipos (`elGrupoCuelgaEnLaRed`), para que un quinto **no compile** hasta que
+    alguien decida si entra.
 - **⚠️ EL ARTÍCULO INDEFINIDO DELANTE DE UN SUSTANTIVO NO ES EL QUE VA SOLO.**
   «un grupo» pero «asignen **uno**». El catálogo de rótulos guardaba un solo
   campo para las dos cosas y la pantalla decía «Cuando te asignen un,
@@ -1716,6 +1764,28 @@ de que se llamó, y sirven para detectar a quien marca pero no registra.
   envíos **no prueban la «Ventana de tiempo»**, porque cayeron a las 5 de la
   tarde, dentro de cualquier franja de oficina. Eso solo lo prueba un disparo de
   madrugada, y hay que escribirlo como pendiente en vez de darlo por bueno.
+- **⚠️ SI EL USUARIO PIDE ALGO QUE ESTE PROYECTO YA DECIDIÓ AL CONTRARIO, EL
+  COMENTARIO QUE LO DICE ES PARTE DEL TRABAJO — Y HAY QUE ACTUALIZARLO.** El
+  7-dic pidió que los miembros de una Casa de Fe colgaran de su líder en el
+  árbol, y `NodoDeRed.reune` llevaba escrito desde el **23-sep** que **él mismo
+  había decidido lo contrario**, con el argumento de que dejaría a la misma
+  persona en dos sitios. Tres cosas que repetir:
+  - **No se construye sin enseñarle lo que decidió antes y por qué.** Se le puso
+    el número actualizado delante (eran 9 de 20 entonces, **31 de 60** hoy) y un
+    mockup; decidió al revés a propósito, y eso es su derecho.
+  - **Y entonces el documento se reescribe en el mismo cambio**, con la decisión
+    nueva, su fecha y su motivo. Un comentario o una línea de memoria que
+    contradice al código se lee como verdad al mes siguiente — es exactamente
+    lo que pasó con la plantilla del taller (§12.6).
+  - **Buscar la decisión vieja es parte de medir.** Aquí estaba en el propio
+    archivo que había que tocar; en otros casos está en §12 o en la bitácora.
+- **⚠️ DOS MEDIDAS DE LO MISMO QUE NO CUADRAN SON LA SEÑAL, Y LA EQUIVOCADA
+  SUELE SER LA MÍA.** Contando las ramas que añadiría el árbol me salieron
+  **15**, y los pares miembro↔líder eran **68**. En vez de dar el 15 por bueno
+  —habría dicho que el cambio apenas servía— se persiguió la diferencia: mi
+  consulta exigía cuenta **también al hijo**, y las ramas reales eran **61**.
+  **Antes de informar un número que cambia una decisión, buscarle un segundo
+  camino y ver si coinciden.**
 - **⚠️ Y ANTES DE DISPARAR UNA PRUEBA SOBRE UN CONTACTO REAL, LEER Y GUARDAR LO
   QUE VA A PISAR.** El campo «Aviso de petición» del contacto del usuario
   llevaba dentro el mensaje real de una petición del día anterior; la prueba lo
@@ -1799,6 +1869,10 @@ de que se llamó, y sirven para detectar a quien marca pero no registra.
 > **Al terminar un trabajo importante**, la entrada nueva va **arriba del
 > archivo del mes** y su renglón **arriba de este índice**. Si de ese trabajo
 > sale una regla general, va **además** a §12.
+
+### `docs/bitacora/2026-12.md` — diciembre de 2026 (1 entrada)
+
+- **7-dic** · **El árbol de la red cuelga también por la Casa de Fe, y la decisión del 23-sep queda revertida** · el usuario dijo que el árbol no enseña a quien de verdad reúne: **Hárold reúne cada semana a Harver y a Krystel y los dos colgaban de Juan Felipe**, su mentor · ⚠️ **pero su SEGUNDO ejemplo ya funcionaba** —las 5 de la pastora Alejandra ya eran sus 5 discípulas—, y el hueco estaba en otros: Alejandro reúne a 18 y **11 no aparecían** · ⚠️ **y el propio código llevaba escrito desde el 23-sep que él había decidido lo contrario**, con el mismo argumento del duplicado (9 de 20 entonces, **31 de 60** hoy): se le puso el número delante y un mockup, decidió al revés, y **el comentario se reescribió en el mismo cambio** · ✅ cero ciclos hasta 10 saltos, y el árbol ya admitía hojas sin cuenta, así que no hubo que tocar el modelo · ⚠️ **una medida mía dio 15 ramas cuando eran 61** (mi consulta exigía cuenta también al hijo), y lo delató que 15 no cuadraba con los 68 pares · ⚠️ **y el acote lo tuvo que pedir él después de verlo desplegado: SOLO Casa de Fe** —Juan Felipe lleva «Restaura2 Jairo & Yuli» y **ellos son de la mesa ministerial**—, así que de 61 ramas quedan **33** y se van 20 de Alpha, 5 de Restaurados y 3 de mentorías · **§12.6 por tercera vez y con la regla delante**: lo construí para los cuatro tipos sin preguntar, y `rotulos.conTaller` ya trazaba esa frontera desde el 27-oct · ✅ la regla sale a **`arbol-ramas.ts`** con 12 pruebas, `elGrupoCuelgaEnLaRed` es un **`switch` exhaustivo** (un quinto tipo no compila) y **`armar` dejó de sumar los hijos** para no contar dos veces a 31 personas · las dos reglas **probadas al revés** · ⚠️ y lo que NO se pudo: **`cargarArbol` no se ejecutó** (no hay `DATABASE_URL` aquí), se comprobó la regla en SQL, y **no hay huella de despliegue** porque `bg-verde-100` ya se usaba en 22 archivos.
 
 ### `docs/bitacora/2026-11.md` — noviembre de 2026 (9 entradas)
 
