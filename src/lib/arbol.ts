@@ -7,6 +7,11 @@ import {
   Role,
 } from "@iglesia/prisma-client";
 import { getPrisma } from "@/lib/prisma";
+import {
+  expedientesDelSubarbol,
+  type MotivoDeLaRama as MotivoDeLaRamaGenerico,
+  ramasDeUnPadre,
+} from "@/lib/arbol-ramas";
 import { veTodaLaRed, type UsuarioSesion } from "@/lib/auth";
 import { nombreCompleto } from "@/lib/dominio";
 import { urgenciaDe } from "@/lib/op72";
@@ -68,20 +73,42 @@ export type NodoDeRed = {
   /// Los Alpha y Casas de Fe que lleva —como líder o como encargada—, con
   /// cuánta gente reúne en cada uno.
   ///
-  /// ⚠️ **Esto NO cambia de quién cuelga nadie**, y esa fue la decisión del
-  /// usuario (23-sep-2026): cada persona sigue colgando de su mentor y el
-  /// grupo se ve como un dato en su renglón. Un árbol donde los miembros de
-  /// una Casa de Fe colgaran de su líder rompería la pregunta que el árbol
-  /// contesta —quién acompaña a quién— y dejaría a la misma persona en dos
-  /// sitios cuando su mentor y su líder de grupo son distintos, que hoy es el
-  /// caso de 9 de los 20 miembros de Casa de Fe.
+  /// ⚠️ **CAMBIADO EL 7-DIC-2026, Y REVIERTE LA DECISIÓN DEL 23-SEP.** Hasta
+  /// hoy esto era solo un dato del renglón y **no colgaba a nadie**: cada
+  /// persona colgaba únicamente de su mentor. El argumento de entonces era que
+  /// un árbol donde los miembros cuelguen de su líder de grupo deja a la misma
+  /// persona en dos sitios cuando su mentor y su líder son distintos — y sigue
+  /// siendo verdad: eran 9 de 20 entonces y hoy son **31 de 60**.
+  ///
+  /// El usuario lo decidió al revés con ese número delante (y un mockup), y el
+  /// motivo es el caso que lo destapó: **Hárold Narváez reúne cada semana a
+  /// Harver y a Krystel en su Casa de Fe, y los dos colgaban de Juan Felipe**,
+  /// su mentor. Quien de verdad los acompaña no los veía en su red.
+  ///
+  /// **Lo que NO cambió:** la mentoría sigue definiendo la línea y nadie se
+  /// movió de donde estaba; el grupo **añade** una rama. Y quien cumple las dos
+  /// cosas sale **una sola vez** bajo ese padre, con los dos motivos en
+  /// `porQue` — y los indicadores cuentan **personas distintas**, no renglones.
   reune: GrupoQueReune[];
   /// Los grupos a los que va, llevados por otra persona.
   enElGrupoDe: GrupoAlQueVa[];
   /// Cuántos jóvenes acompaña en GI.
   giACargo: number;
+  /// **Por qué esta persona cuelga de quien cuelga** (7-dic-2026).
+  ///
+  /// Sin esto el árbol enseñaría ramas nuevas sin decir de dónde salen, y la
+  /// misma persona aparecería dos veces sin explicación. Vacío en las raíces,
+  /// que no cuelgan de nadie.
+  porQue: MotivoDeLaRama;
   hijos: NodoDeRed[];
 };
+
+/// **Por qué alguien cuelga de quien cuelga.** La regla y sus pruebas viven en
+/// `arbol-ramas.ts`, aparte porque este archivo habla con Prisma y eso no se
+/// puede probar.
+export type MotivoDeLaRama = MotivoDeLaRamaGenerico<GrupoQueReune>;
+
+const SIN_MOTIVO: MotivoDeLaRama = { mentoria: false, grupos: [] };
 
 function faseVacia(): Record<Phase, number> {
   return { GANAR: 0, FORTALECER: 0, ENTRENAR: 0, MULTIPLICAR: 0 };
@@ -217,6 +244,15 @@ export async function cargarArbol(usuario: UsuarioSesion, ahora = new Date()) {
   const reunePorCuenta = new Map<string, GrupoQueReune[]>();
   /// Y a la inversa: en qué grupo está cada expediente, con quién lo lleva.
   const vaAlGrupoPorAprendiz = new Map<string, GrupoAlQueVa[]>();
+  /// **A quién reúne cada cuenta, para colgarlos de ella** (7-dic-2026).
+  ///
+  /// Misma lista de cuentas que `reunePorCuenta` —el líder **y** sus
+  /// encargados—, porque en todo el resto del sistema «llevar un grupo»
+  /// significa eso desde el 21-sep. Los encargados añaden solo 15 ramas en 4
+  /// cuentas, medido el 7-dic.
+  ///
+  /// Sale de los grupos **ya cargados**: ni una consulta más (§12.5).
+  const miembrosPorCuenta = new Map<string, Map<string, GrupoQueReune[]>>();
 
   function anotarGrupo(
     tipo: "alpha" | "casa-de-fe",
@@ -236,6 +272,13 @@ export async function cargarArbol(usuario: UsuarioSesion, ahora = new Date()) {
     };
     for (const cuenta of [grupo.leaderId, ...grupo.coLeaders.map((c) => c.userId)]) {
       reunePorCuenta.set(cuenta, [...(reunePorCuenta.get(cuenta) ?? []), dato]);
+
+      // Y a quién reúne, para poder colgarlo de ella.
+      const suyos = miembrosPorCuenta.get(cuenta) ?? new Map<string, GrupoQueReune[]>();
+      for (const learnerId of miembros) {
+        suyos.set(learnerId, [...(suyos.get(learnerId) ?? []), dato]);
+      }
+      miembrosPorCuenta.set(cuenta, suyos);
     }
     const lider = nombrePorCuenta.get(grupo.leaderId) ?? "alguien";
     for (const learnerId of miembros) {
@@ -259,6 +302,10 @@ export async function cargarArbol(usuario: UsuarioSesion, ahora = new Date()) {
     usuarios.filter((u) => u.personId).map((u) => [u.personId!, u]),
   );
 
+  /// Para poder colgar a un miembro de grupo del que lo reúne hace falta su
+  /// expediente, y de `miembrosPorCuenta` solo viene el id (7-dic-2026).
+  const aprendizPorId = new Map(aprendices.map((a) => [a.id, a]));
+
   // Quién acompaña a quién, en un solo paso.
   const hijosPorMentor = new Map<string, typeof aprendices>();
   for (const aprendiz of aprendices) {
@@ -276,7 +323,18 @@ export async function cargarArbol(usuario: UsuarioSesion, ahora = new Date()) {
   /// desaparece del árbol es una persona que nadie va a buscar.
   const emitidos = new Set<string>();
 
+  /// Los indicadores propios de cada expediente, **cacheados por learnerId**.
+  ///
+  /// Hace falta desde que una persona puede colgar de dos sitios (7-dic-2026):
+  /// `armar` ya no suma los indicadores de los hijos —eso la contaría dos
+  /// veces— sino que los recalcula sobre los **expedientes distintos** del
+  /// subárbol, y para eso necesita poder volver a pedir los de uno por su id.
+  const propiosPorLearner = new Map<string, IndicadoresDeRed>();
+
   function propios(aprendiz: Aprendiz): IndicadoresDeRed {
+    const yaCalculado = propiosPorLearner.get(aprendiz.id);
+    if (yaCalculado) return yaCalculado;
+
     const propio = indicadoresVacios();
     propio.personas = 1;
     propio.porFase[aprendiz.phase] += 1;
@@ -304,6 +362,7 @@ export async function cargarArbol(usuario: UsuarioSesion, ahora = new Date()) {
 
     if (diasSinRegistro(aprendiz) >= DIAS_SIN_CONTACTO) propio.estancadas += 1;
 
+    propiosPorLearner.set(aprendiz.id, propio);
     return propio;
   }
 
@@ -347,12 +406,29 @@ export async function cargarArbol(usuario: UsuarioSesion, ahora = new Date()) {
     rol: Role,
     aprendiz: Aprendiz | null,
     visitados: Set<string>,
+    porQue: MotivoDeLaRama = SIN_MOTIVO,
   ): NodoDeRed {
     const hijos: NodoDeRed[] = [];
     if (!visitados.has(usuarioId)) {
       visitados.add(usuarioId);
-      for (const hijo of hijosPorMentor.get(usuarioId) ?? []) {
-        hijos.push(construirDesdeAprendiz(hijo, visitados));
+
+      // **De quién cuelga cada uno, y por qué** (7-dic-2026). La regla —y sus
+      // pruebas— están en `ramasDeUnPadre`: la mentoría primero, después los
+      // que solo cuelgan porque esta cuenta los reúne, nadie duplicado, nadie
+      // colgando de sí mismo y ningún retirado de vuelta.
+      for (const rama of ramasDeUnPadre({
+        cuenta: usuarioId,
+        porMentoria: (hijosPorMentor.get(usuarioId) ?? []).map((h) => h.id),
+        reunidos: miembrosPorCuenta.get(usuarioId),
+        dibujado: (learnerId) => aprendizPorId.has(learnerId),
+        cuentaDe: (learnerId) => {
+          const personId = aprendizPorId.get(learnerId)?.personId;
+          return personId ? (usuarioPorPersona.get(personId)?.id ?? null) : null;
+        },
+      })) {
+        const miembro = aprendizPorId.get(rama.learnerId);
+        if (!miembro) continue;
+        hijos.push(construirDesdeAprendiz(miembro, visitados, rama.porQue));
       }
     }
 
@@ -374,13 +450,18 @@ export async function cargarArbol(usuario: UsuarioSesion, ahora = new Date()) {
           ? (vaAlGrupoPorAprendiz.get(aprendiz.id) ?? [])
           : [],
         giACargo: giACargoPorCuenta.get(usuarioId) ?? 0,
+        porQue,
       },
       aprendiz ? propios(aprendiz) : indicadoresVacios(),
       hijos,
     );
   }
 
-  function construirDesdeAprendiz(aprendiz: Aprendiz, visitados: Set<string>): NodoDeRed {
+  function construirDesdeAprendiz(
+    aprendiz: Aprendiz,
+    visitados: Set<string>,
+    porQue: MotivoDeLaRama = SIN_MOTIVO,
+  ): NodoDeRed {
     const comoLider = usuarioPorPersona.get(aprendiz.personId);
 
     if (comoLider) {
@@ -390,6 +471,7 @@ export async function cargarArbol(usuario: UsuarioSesion, ahora = new Date()) {
         comoLider.role,
         aprendiz,
         visitados,
+        porQue,
       );
     }
 
@@ -409,25 +491,53 @@ export async function cargarArbol(usuario: UsuarioSesion, ahora = new Date()) {
         reune: [],
         enElGrupoDe: vaAlGrupoPorAprendiz.get(aprendiz.id) ?? [],
         giACargo: 0,
+        porQue,
       },
       propios(aprendiz),
       [],
     );
   }
 
+  /// **Los expedientes DISTINTOS de cada subárbol.**
+  ///
+  /// Vive aparte del nodo a propósito: un `Set` no sobrevive al viaje al
+  /// navegador, y esto solo sirve para armar los indicadores en el servidor.
+  const idsDelSubarbol = new Map<NodoDeRed, Set<string>>();
+
   function armar(
     base: Omit<NodoDeRed, "aCargo" | "enLaRed" | "indicadores" | "hijos">,
     propio: IndicadoresDeRed,
     hijos: NodoDeRed[],
   ): NodoDeRed {
+    // Los expedientes distintos que hay aquí abajo, el propio incluido.
+    const ids = expedientesDelSubarbol(
+      base.learnerId,
+      hijos.map((hijo) => idsDelSubarbol.get(hijo) ?? new Set<string>()),
+    );
+
+    // ⚠️ **Los indicadores se recalculan sobre esos ids, NO sumando los de los
+    // hijos** (7-dic-2026). Desde que alguien puede colgar de su mentor **y**
+    // de quien lleva su grupo, sumar los hijos contaría dos veces a 31
+    // personas, y «¿a cuántos alcanzo?» dejaría de cuadrar con la lista de
+    // abajo — que es justo el fallo que ya nos costó la pantalla de Oración
+    // (§12.6).
     const indicadores = indicadoresVacios();
-    sumar(indicadores, propio);
-    let enLaRed = 0;
-    for (const hijo of hijos) {
-      sumar(indicadores, hijo.indicadores);
-      enLaRed += 1 + hijo.enLaRed;
+    for (const id of ids) {
+      const suyos = id === base.learnerId ? propio : propiosPorLearner.get(id);
+      if (suyos) sumar(indicadores, suyos);
     }
-    return { ...base, aCargo: hijos.length, enLaRed, indicadores, hijos };
+
+    const nodo: NodoDeRed = {
+      ...base,
+      // Renglones directos: una persona que cumple las dos cosas es uno solo.
+      aCargo: hijos.length,
+      // **Personas distintas** aquí abajo, sin contarse a sí misma.
+      enLaRed: ids.size - (base.learnerId ? 1 : 0),
+      indicadores,
+      hijos,
+    };
+    idsDelSubarbol.set(nodo, ids);
+    return nodo;
   }
 
   const aprendizPorUsuario = new Map<string, Aprendiz>();

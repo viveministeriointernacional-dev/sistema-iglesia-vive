@@ -86,6 +86,29 @@ function Tarjeta({
         </span>
       </span>
 
+      {/* ⚠️ **Por qué cuelga de quien cuelga** (7-dic-2026), y solo cuando no
+          es lo de siempre. Un renglón que cuelga por mentoría —la inmensa
+          mayoría de los 400— no lleva etiqueta: la que sale en todos se deja
+          de leer (§12.6). La llevan los dos casos nuevos: el que aparece aquí
+          **porque esta persona lo reúne**, y el que cumple las dos cosas. */}
+      {nodo.porQue.grupos.length ? (
+        <span className="flex w-full flex-wrap gap-1">
+          {nodo.porQue.grupos.map((grupo) => (
+            <span
+              key={`porque-${grupo.tipo}-${grupo.id}`}
+              className={
+                nodo.porQue.mentoria
+                  ? "rounded-[20px] bg-verde-100 px-2 py-1 text-[10px] leading-none font-bold text-verde-700"
+                  : "rounded-[20px] bg-ambar-fondo px-2 py-1 text-[10px] leading-none font-bold text-ambar-texto"
+              }
+            >
+              {nodo.porQue.mentoria ? "Tu discípulo, y lo reúnes en " : "Lo reúnes en "}
+              {grupo.nombre}
+            </span>
+          ))}
+        </span>
+      ) : null}
+
       {nodo.reune.length || nodo.giACargo || nodo.enElGrupoDe.length ? (
         <span className="flex w-full flex-wrap gap-1">
           {nodo.reune.map((grupo) => (
@@ -114,7 +137,12 @@ function Tarjeta({
           {nodo.enElGrupoDe
             .filter(
               (grupo) =>
-                grupo.liderId !== mentorId && grupo.liderId !== nodo.userId,
+                grupo.liderId !== mentorId &&
+                grupo.liderId !== nodo.userId &&
+                // Y tampoco el que ya nombra el rótulo de arriba: desde el
+                // 7-dic ese grupo es la razón de que este renglón esté aquí,
+                // así que decirlo dos veces es ruido.
+                !nodo.porQue.grupos.some((suyo) => suyo.id === grupo.id),
             )
             .map((grupo) => (
               /* Tampoco lleva enlace: el grupo lo lleva alguien de otra línea,
