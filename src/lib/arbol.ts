@@ -8,6 +8,7 @@ import {
 } from "@iglesia/prisma-client";
 import { getPrisma } from "@/lib/prisma";
 import {
+  elGrupoCuelgaEnLaRed,
   expedientesDelSubarbol,
   type MotivoDeLaRama as MotivoDeLaRamaGenerico,
   ramasDeUnPadre,
@@ -206,6 +207,9 @@ export async function cargarArbol(usuario: UsuarioSesion, ahora = new Date()) {
       select: {
         id: true,
         name: true,
+        // Hace falta para saber si cuelga en la red: en esta tabla viven los
+        // tres tipos y solo Casa de Fe cuelga (7-dic-2026).
+        kind: true,
         leaderId: true,
         coLeaders: { select: { userId: true } },
         members: { select: { learnerId: true } },
@@ -263,6 +267,22 @@ export async function cargarArbol(usuario: UsuarioSesion, ahora = new Date()) {
       coLeaders: { userId: string }[];
     },
     miembros: string[],
+    /// ⚠️ **Si los miembros de este grupo CUELGAN de quien lo lleva.**
+    ///
+    /// Solo las **Casas de Fe** (decisión del usuario, 7-dic-2026, el mismo día
+    /// que pidió lo de colgar). El motivo es su caso: Juan Felipe lleva
+    /// «Restaura2 Jairo & Yuli», y **Jairo y Yuli son de la mesa ministerial** —
+    /// acompañar a una pareja en Restaurados o dar una mentoría puntual no es
+    /// tenerlos en tu línea, y colgarlos ahí decía algo falso de la estructura
+    /// de la iglesia.
+    ///
+    /// Es la misma frontera que ya gobierna el taller, el correo de
+    /// inscripción y el recordatorio diario (§7, `rotulos.conTaller`): de los
+    /// cuatro tipos de grupo, **solo Casa de Fe**.
+    ///
+    /// Los otros tipos **siguen saliendo en el renglón** como «Lleva X» y «Va a
+    /// X»: se dicen, pero no cuelgan a nadie.
+    cuelgaEnLaRed: boolean,
   ) {
     const dato: GrupoQueReune = {
       tipo,
@@ -273,12 +293,15 @@ export async function cargarArbol(usuario: UsuarioSesion, ahora = new Date()) {
     for (const cuenta of [grupo.leaderId, ...grupo.coLeaders.map((c) => c.userId)]) {
       reunePorCuenta.set(cuenta, [...(reunePorCuenta.get(cuenta) ?? []), dato]);
 
-      // Y a quién reúne, para poder colgarlo de ella.
-      const suyos = miembrosPorCuenta.get(cuenta) ?? new Map<string, GrupoQueReune[]>();
-      for (const learnerId of miembros) {
-        suyos.set(learnerId, [...(suyos.get(learnerId) ?? []), dato]);
+      // Y a quién reúne, para poder colgarlo de ella — solo si este tipo de
+      // grupo cuelga (ver `cuelgaEnLaRed`).
+      if (cuelgaEnLaRed) {
+        const suyos = miembrosPorCuenta.get(cuenta) ?? new Map<string, GrupoQueReune[]>();
+        for (const learnerId of miembros) {
+          suyos.set(learnerId, [...(suyos.get(learnerId) ?? []), dato]);
+        }
+        miembrosPorCuenta.set(cuenta, suyos);
       }
-      miembrosPorCuenta.set(cuenta, suyos);
     }
     const lider = nombrePorCuenta.get(grupo.leaderId) ?? "alguien";
     for (const learnerId of miembros) {
@@ -290,10 +313,24 @@ export async function cargarArbol(usuario: UsuarioSesion, ahora = new Date()) {
   }
 
   for (const casa of casas) {
-    anotarGrupo("casa-de-fe", casa, casa.members.map((m) => m.learnerId));
+    anotarGrupo(
+      "casa-de-fe",
+      casa,
+      casa.members.map((m) => m.learnerId),
+      // ⚠️ `faith_house_group` guarda los TRES tipos (Casa de Fe, Restaurados
+      // y Mentorías) y todos entran por aquí como «casa-de-fe»: solo los
+      // separa `kind`. Sin este filtro, una mentoría de pareja colgaría a sus
+      // dos miembros de quien la lleva — el caso de Jairo y Yuli.
+      elGrupoCuelgaEnLaRed(casa.kind),
+    );
   }
   for (const alpha of alphas) {
-    anotarGrupo("alpha", alpha, alpha.enrollments.map((e) => e.learnerId));
+    anotarGrupo(
+      "alpha",
+      alpha,
+      alpha.enrollments.map((e) => e.learnerId),
+      elGrupoCuelgaEnLaRed("ALPHA"),
+    );
   }
 
   const op72PorAprendiz = new Map(operaciones.map((o) => [o.learnerId, o.id]));

@@ -2,9 +2,32 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  elGrupoCuelgaEnLaRed,
   expedientesDelSubarbol,
   ramasDeUnPadre,
+  type TipoDeGrupoEnLaRed,
 } from "@/lib/arbol-ramas";
+
+test("⚠️ SOLO Casa de Fe cuelga en la red, y los otros tres NO", () => {
+  // El `Record` es el guardián: el día que aparezca un quinto tipo de grupo
+  // este archivo **no compila** hasta que alguien decida si cuelga. Es la
+  // lección que el sistema ya pagó dos veces con `faith_house_group` (§12.6).
+  const esperado: Record<TipoDeGrupoEnLaRed, boolean> = {
+    CASA_DE_FE: true,
+    // Jairo y Yuli son de la mesa ministerial: que Juan Felipe acompañe a la
+    // pareja no los pone en su línea.
+    RESTAURADOS: false,
+    MENTORIA: false,
+    ALPHA: false,
+  };
+  for (const [tipo, cuelga] of Object.entries(esperado)) {
+    assert.equal(
+      elGrupoCuelgaEnLaRed(tipo as TipoDeGrupoEnLaRed),
+      cuelga,
+      `${tipo} debería ${cuelga ? "" : "NO "}colgar`,
+    );
+  }
+});
 
 const CASA = { id: "casa-1", nombre: "Casa de Fé Harver & Krystel" };
 const ALFA = { id: "alfa-1", nombre: "Alpha de los martes" };

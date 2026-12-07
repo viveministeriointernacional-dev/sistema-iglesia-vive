@@ -17,6 +17,48 @@
 /// De un grupo, lo único que esta regla necesita: su identidad.
 type ConId = { id: string };
 
+/// Los tipos de grupo que existen: los tres de `faith_house_group` más Alpha,
+/// que vive en su propia tabla.
+export type TipoDeGrupoEnLaRed =
+  | "CASA_DE_FE"
+  | "RESTAURADOS"
+  | "MENTORIA"
+  | "ALPHA";
+
+/// **¿Los miembros de este tipo de grupo cuelgan de quien lo lleva?**
+///
+/// ⚠️ **Solo Casa de Fe** (decisión del usuario, 7-dic-2026, el mismo día que
+/// pidió lo de colgar). El motivo es su caso: Juan Felipe lleva «Restaura2
+/// Jairo & Yuli» y **Jairo y Yuli son de la mesa ministerial** — acompañar a
+/// una pareja en Restaurados, o dar una mentoría puntual, no es tenerlos en tu
+/// línea, y colgarlos ahí decía algo falso de la estructura de la iglesia.
+/// Medido ese día: de 61 ramas se quedan **33**, y se van 20 de Alpha, 5 de
+/// Restaurados y 3 de mentorías.
+///
+/// Es la misma frontera que ya gobierna el taller, el correo de inscripción y
+/// el recordatorio diario (§7, `rotulos.conTaller`).
+///
+/// ⚠️ **Y está escrito como un `switch` exhaustivo a propósito**: el día que
+/// aparezca un quinto tipo de grupo, esto **no compila** hasta que alguien
+/// decida si cuelga o no. Es la lección que este sistema ya pagó dos veces —
+/// un tipo nuevo en una tabla compartida amplía en silencio todo lo que
+/// consultaba esa tabla sin filtrar (§12.6).
+export function elGrupoCuelgaEnLaRed(tipo: TipoDeGrupoEnLaRed): boolean {
+  switch (tipo) {
+    case "CASA_DE_FE":
+      return true;
+    // Discipulado de parejas: quien lo acompaña no se lleva a sus miembros a
+    // su línea. Es el caso de Jairo y Yuli.
+    case "RESTAURADOS":
+    // Discipulado personalizado y puntual, por lo mismo.
+    case "MENTORIA":
+    // Pasar por un Alpha no es estar en la línea de quien lo lleva, y son 20
+    // ramas: el grupo más numeroso de los que se dejan fuera.
+    case "ALPHA":
+      return false;
+  }
+}
+
 /// **Por qué alguien cuelga de quien cuelga.** Los dos motivos pueden ser
 /// ciertos a la vez —tu discípulo que además va a tu Casa de Fe— y entonces es
 /// **un solo renglón** con los dos, no dos renglones.
